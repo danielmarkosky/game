@@ -502,6 +502,7 @@ void Level::draw(sf::RenderTarget& target, sf::Vector2f centr) const
             }
         }
     }
+    drawShading(target, centr, x0 - 1, x1 + 1, y0 - 1, y1 + 1, false, [](int, int) { return 1.f; });
 }
 
 void Level::drawHidden(sf::RenderTarget& target, sf::Vector2f centr, sf::Vector2f player) const
@@ -510,9 +511,11 @@ void Level::drawHidden(sf::RenderTarget& target, sf::Vector2f centr, sf::Vector2
     auto [x0, y0] = tailNumbers(centr - halfScreen);
     auto [x1, y1] = tailNumbers(centr + halfScreen);
     sf::Sprite sprite(m_theme->tiles);
+    bool any = false;
     for (int x = x0 - 1; x <= x1 + 1; ++x) {
         for (int y = y0 - 1; y <= y1 + 1; ++y) {
             if (!isHidden(x, y)) continue;
+            any = true;
             // In one, it fades: most near you, so you can see your way through.
             const float d = distance(player, {(x + 0.5f) * TILE_SIZE, (y + 0.5f) * TILE_SIZE});
             const float near = std::clamp(1.f - (d - 16.f) / 40.f, 0.f, 1.f);
@@ -520,6 +523,99 @@ void Level::drawHidden(sf::RenderTarget& target, sf::Vector2f centr, sf::Vector2
             drawRock(sprite, target, centr, x, y);
         }
     }
+    // Shaded like the rock round it, fading with it.
+    if (any) drawShading(target, centr, x0 - 1, x1 + 1, y0 - 1, y1 + 1, true, [&](int x, int y) {
+        const float d = distance(player, {(x + 0.5f) * TILE_SIZE, (y + 0.5f) * TILE_SIZE});
+        const float near = std::clamp(1.f - (d - 16.f) / 40.f, 0.f, 1.f);
+        return 1.f - m_reveal * (0.35f + 0.45f * near);
+    });
+}
+
+void Level::drawShading(sf::RenderTarget& target, sf::Vector2f centr, int x0, int x1, int y0, int y1, bool hidden,
+                        const std::function<float(int, int)>& alpha) const
+{
+    // How deep into the rock each tile is (0: open; 1: at its face; up to DEEPEST), and what casts
+    // a shadow, worked out over the area and a margin round it. Past the room's edges counts as
+    // rock for depth (the room next door carries on there) but casts no shadow.
+    constexpr int DEEPEST = 5;
+    constexpr int M = DEEPEST + 1;
+    const int w = x1 - x0 + 1 + 2 * M, h = y1 - y0 + 1 + 2 * M;
+    const int left = static_cast<int>(m_bounds.left / TILE_SIZE), bottom = static_cast<int>(m_bounds.top / TILE_SIZE);
+    const int right = left + static_cast<int>(m_bounds.width / TILE_SIZE), top = bottom + static_cast<int>(m_bounds.height / TILE_SIZE);
+    std::vector<int> depth(static_cast<size_t>(w * h));
+    std::vector<char> casts(static_cast<size_t>(w * h));
+    const auto at = [&](int x, int y) { return static_cast<size_t>((y - y0 + M) * w + (x - x0 + M)); };
+    for (int y = y0 - M; y <= y1 + M; ++y) {
+        for (int x = x0 - M; x <= x1 + M; ++x) {
+            const bool outside = x < left || x >= right || y < bottom || y >= top;
+            const int tile = outside ? 0 : tileAt(x, y);
+            const bool rock = tile == TILE_ROCK || tile == TILE_HIDDEN;
+            casts[at(x, y)] = !outside && (rock || tile == TILE_SLICK || tile == TILE_ICE || tile == TILE_METAL);
+            depth[at(x, y)] = outside || rock || isSolid(x, y) ? DEEPEST : 0;
+        }
+    }
+    // Rings outwards from the open: a tile is one deeper than its shallowest neighbour.
+    for (int pass = 0; pass < DEEPEST; ++pass) {
+        for (int y = y0 - M + 1; y < y1 + M; ++y) {
+            for (int x = x0 - M + 1; x < x1 + M; ++x) {
+                int& d = depth[at(x, y)];
+                if (d == 0) continue;
+                int shallowest = DEEPEST;
+                for (int dy = -1; dy <= 1; ++dy) {
+                    for (int dx = -1; dx <= 1; ++dx) shallowest = std::min(shallowest, depth[at(x + dx, y + dy)]);
+                }
+                d = std::min(d, shallowest + 1);
+            }
+        }
+    }
+
+    const sf::Color dark(6, 4, 14);
+    sf::VertexArray quads(sf::Quads);
+    // Tile corner (cx, cy) is the bottom left of tile (cx, cy): the four tiles round it are
+    // (cx - 1 .. cx, cy - 1 .. cy).
+    const auto cornerDepth = [&](int cx, int cy) {
+        return 0.25f * static_cast<float>(depth[at(cx - 1, cy - 1)] + depth[at(cx, cy - 1)] + depth[at(cx - 1, cy)] + depth[at(cx, cy)]);
+    };
+    const auto cornerShadow = [&](int cx, int cy) {
+        // Under a roof: as dark as how much of it is overhead. Beside a wall: half that. On a floor
+        // (rock only below): nothing, so where you stand stays clear.
+        const bool ul = casts[at(cx - 1, cy)], ur = casts[at(cx, cy)], dl = casts[at(cx - 1, cy - 1)], dr = casts[at(cx, cy - 1)];
+        const float roof = 0.5f * static_cast<float>(ul + ur);
+        const float wall = (ul && dl) || (ur && dr) ? 0.5f : 0.f;
+        return std::max(roof, wall);
+    };
+    const auto quad = [&](int x, int y, const float shade[4], float a) {
+        // shade: bottom left, bottom right, top right, top left (in the world, y up).
+        if (shade[0] <= 0.f && shade[1] <= 0.f && shade[2] <= 0.f && shade[3] <= 0.f) return;
+        const sf::Vector2f p = viewCoordinates(sf::Vector2f(x * TILE_SIZE, (y + 1) * TILE_SIZE), centr);
+        const float sx = std::floor(p.x), sy = std::floor(p.y), T = TILE_SIZE;
+        const auto colour = [&](float s) {
+            sf::Color c = dark;
+            c.a = static_cast<sf::Uint8>(std::clamp(s * a, 0.f, 255.f));
+            return c;
+        };
+        quads.append({{sx, sy + T}, colour(shade[0])});
+        quads.append({{sx + T, sy + T}, colour(shade[1])});
+        quads.append({{sx + T, sy}, colour(shade[2])});
+        quads.append({{sx, sy}, colour(shade[3])});
+    };
+    for (int y = y0; y <= y1; ++y) {
+        for (int x = x0; x <= x1; ++x) {
+            const int tile = tileAt(x, y);
+            if (hidden != (tile == TILE_HIDDEN)) continue;
+            if (tile == TILE_ROCK || tile == TILE_HIDDEN) {
+                // Into the rock: nothing at its face, darker each tile further in.
+                const auto deep = [&](int cx, int cy) { return std::max(0.f, cornerDepth(cx, cy) - 1.f) * 50.f; };
+                const float shade[4] = {deep(x, y), deep(x + 1, y), deep(x + 1, y + 1), deep(x, y + 1)};
+                quad(x, y, shade, alpha(x, y));
+            } else if (!casts[at(x, y)] && !isSolid(x, y)) {
+                const auto shadow = [&](int cx, int cy) { return cornerShadow(cx, cy) * 170.f; };
+                const float shade[4] = {shadow(x, y), shadow(x + 1, y), shadow(x + 1, y + 1), shadow(x, y + 1)};
+                quad(x, y, shade, alpha(x, y));
+            }
+        }
+    }
+    target.draw(quads);
 }
 
 void Level::drawMarkers(sf::RenderTarget& target, sf::Vector2f centr, std::optional<sf::Vector2f> activeCheckpoint, float time) const

@@ -11,6 +11,7 @@ struct Settings
     int windowScale = 4;     // window is the game's resolution times this, when not fullscreen
     bool fullscreen = false;
     bool screenShake = true;
+    bool glow = true;        // bright things glowing, and the colours graded (see PostFx)
     bool showTimer = true;   // the play time and death counter in the corner
     int lastSlot = 0;        // the slot played last: its room drifts by behind the title screen
     int musicVolume = 6;     // 0 to 10

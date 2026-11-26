@@ -49,10 +49,10 @@ Settings Settings::parse(const std::string& text)
         if (key == "window_scale") {
             int scale;
             if (words >> scale && scale >= 1 && scale <= 16) s.windowScale = scale;
-        } else if (key == "fullscreen" || key == "screen_shake" || key == "show_timer") {
+        } else if (key == "fullscreen" || key == "screen_shake" || key == "glow" || key == "show_timer") {
             int on;
             if (!(words >> on)) return;
-            bool& flag = key == "fullscreen" ? s.fullscreen : key == "screen_shake" ? s.screenShake : s.showTimer;
+            bool& flag = key == "fullscreen" ? s.fullscreen : key == "screen_shake" ? s.screenShake : key == "glow" ? s.glow : s.showTimer;
             flag = on != 0;
         } else if (key == "music_volume" || key == "sound_volume") {
             int level;
@@ -89,6 +89,7 @@ std::string Settings::serialize() const
     out << "window_scale " << windowScale << "\n";
     out << "fullscreen " << fullscreen << "\n";
     out << "screen_shake " << screenShake << "\n";
+    out << "glow " << glow << "\n";
     out << "show_timer " << showTimer << "\n";
     out << "last_slot " << lastSlot << "\n";
     out << "music_volume " << musicVolume << "\n";

@@ -184,7 +184,7 @@ TEST(GameFlow, ChangingAKeyInTheControls) {
     Game game(world(), {.headless = true, .saveFolder = saves});
     game.pressKey(sf::Keyboard::Down);
     game.pressKey(sf::Keyboard::Enter); // OPTIONS
-    for (int ii = 0; ii < 6; ++ii) game.pressKey(sf::Keyboard::Down);
+    for (int ii = 0; ii < 7; ++ii) game.pressKey(sf::Keyboard::Down);
     game.pressKey(sf::Keyboard::Enter); // CONTROLS
     ASSERT_EQ(game.screenName(), "controls");
     for (int ii = 0; ii < 4; ++ii) game.pressKey(sf::Keyboard::Down);

@@ -18,7 +18,7 @@ namespace
     {
         PLAY, OPTIONS, QUIT, ERASE, ERASE_YES, ERASE_NO,
         RESUME, RETRY, MAIN_MENU, BACK, MAP, RECORDS,
-        WINDOW_SIZE, FULLSCREEN, SCREEN_SHAKE, TIMER, MUSIC, SOUND, CONTROLS, RESET_CONTROLS,
+        WINDOW_SIZE, FULLSCREEN, SCREEN_SHAKE, GLOW, TIMER, MUSIC, SOUND, CONTROLS, RESET_CONTROLS,
         FIRST_SLOT = 1000,   // + slot number
         FIRST_ACTION = 2000, // + controls::Action, in the controls
         FIRST_OUTFIT = 3000, // + its number in outfits::all(), at the stall
@@ -99,6 +99,7 @@ void Game::refreshMenu()
             items.push_back({WINDOW_SIZE, "WINDOW SIZE", std::to_string(std::min(s.windowScale, maxWindowScale())) + "X", true});
             items.push_back({FULLSCREEN, "FULLSCREEN", onOff(s.fullscreen), true});
             items.push_back({SCREEN_SHAKE, "SCREEN SHAKE", onOff(s.screenShake), true});
+            items.push_back({GLOW, "GLOW", onOff(s.glow), true});
             items.push_back({TIMER, "TIMER", onOff(s.showTimer), true});
             items.push_back({MUSIC, "MUSIC", std::to_string(s.musicVolume), true});
             items.push_back({SOUND, "SOUNDS", std::to_string(s.soundVolume), true});
@@ -201,6 +202,7 @@ void Game::onMenuChoice(MenuChoice choice)
         case WINDOW_SIZE:
         case FULLSCREEN:
         case SCREEN_SHAKE:
+        case GLOW:
         case TIMER:
         case MUSIC:
         case SOUND:
@@ -262,6 +264,7 @@ void Game::changeSetting(int id, int direction)
             reapplyWindow = true;
             break;
         case SCREEN_SHAKE: s.screenShake = !s.screenShake; break;
+        case GLOW: s.glow = !s.glow; break;
         case TIMER: s.showTimer = !s.showTimer; break;
         case MUSIC:
         case SOUND: {

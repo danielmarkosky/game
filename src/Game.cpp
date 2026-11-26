@@ -141,6 +141,8 @@ void Game::spawnAtStart()
     transition.reset();
     deathTimer = 0.f;
     deathFlash = 0.f;
+    burstPending = false;
+    respawnGlow = 0.f;
     shake = 0.f;
     ignoreInputThisFrame = true;
     updateCamera(0.f, true);
@@ -962,7 +964,8 @@ void Game::step(float dt)
     progress.playTime += dt;
     if (timedRun) timedRun->time += dt; // dying and all
     runShown = std::max(0.f, runShown - dt);
-    particles.update(dt);
+    respawnGlow = std::max(0.f, respawnGlow - dt);
+    if (!frozenDying()) particles.update(dt);
 
     // Coming into a room, the camera eases over; you carry on all the while.
     if (transition) {
@@ -972,6 +975,19 @@ void Game::step(float dt)
 
     if (deathTimer > 0.f) {
         deathTimer -= dt;
+        if (frozenDying()) return; // the moment of it: everything holds still
+        if (burstPending) {
+            burstPending = false;
+            particles.spawn(player->centre(), {.count = 36, .speed = 100.f, .life = 0.7f, .gravity = 150.f, .size = 2.f,
+                                               .colors = {sf::Color(251, 242, 54), sf::Color(153, 229, 80), sf::Color(215, 123, 186)}});
+        }
+        if (!gathered && deathTimer <= GATHER_TIME) {
+            // Specks of light drawing in to where you'll be.
+            gathered = true;
+            particles.gather(checkpoint + sf::Vector2f(Player::WIDTH * 0.5f, Player::HEIGHT * 0.5f),
+                             {.count = 16, .speed = 18.f, .life = GATHER_TIME, .gravity = 0.f,
+                              .colors = {sf::Color(255, 255, 255, 230), sf::Color(200, 225, 255, 220), sf::Color(255, 240, 200, 220)}});
+        }
         if (deathTimer <= 0.f) {
             deathTimer = 0.f;
             level->reset(); // icicles back, crumbled blocks whole again
@@ -979,6 +995,7 @@ void Game::step(float dt)
             if (checkpointRiding) player->startRiding(checkpointRiding);
             dog.reset(checkpoint + sf::Vector2f(Player::WIDTH * 0.5f, 0.f));
             audio.play(Audio::Sfx::Respawn);
+            respawnGlow = RESPAWN_GLOW;
             particles.spawn(player->centre(), {.count = 12, .speed = 30.f, .life = 0.4f, .gravity = 0.f,
                                                .colors = {sf::Color(255, 255, 255, 200), sf::Color(200, 220, 255, 200)}});
         }
@@ -1081,11 +1098,17 @@ void Game::killPlayer()
     ++progress.deaths;
     audio.play(Audio::Sfx::Death);
     sitting.reset();
-    deathTimer = DEATH_TIME;
+    deathTimer = DEATH_TIME + DEATH_FREEZE;
     deathFlash = DEATH_TIME;
     shake = SHAKE_TIME;
-    particles.spawn(player->centre(), {.count = 36, .speed = 100.f, .life = 0.7f, .gravity = 150.f, .size = 2.f,
-                                       .colors = {sf::Color(251, 242, 54), sf::Color(153, 229, 80), sf::Color(215, 123, 186)}});
+    burstPending = true;
+    gathered = false;
+    respawnGlow = 0.f;
+}
+
+bool Game::frozenDying() const
+{
+    return deathTimer > DEATH_TIME;
 }
 
 void Game::playLevelSounds()

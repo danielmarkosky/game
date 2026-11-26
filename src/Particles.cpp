@@ -16,6 +16,24 @@ void Particles::spawn(sf::Vector2f pos, const Burst& burst)
     }
 }
 
+void Particles::gather(sf::Vector2f pos, const Burst& burst)
+{
+    std::uniform_real_distribution<float> unit(0.f, 1.f);
+    const auto& colors = burst.colors;
+    for (int ii = 0; ii < burst.count; ++ii) {
+        const float angle = unit(m_rng) * 6.2832f;
+        const float life = burst.life * (0.7f + 0.3f * unit(m_rng));
+        // Slowed by drag as they go (see update), so they start faster to get there in time:
+        // the distance covered in `life` at a speed falling by 0.9 every 60th of a second.
+        const float drag = -std::log(0.9f) * 60.f;
+        const float covered = (1.f - std::exp(-drag * life)) / drag; // per unit of starting speed
+        const float distance = burst.speed * burst.life * (1.6f + 0.8f * unit(m_rng));
+        const sf::Vector2f inwards(-std::cos(angle), -std::sin(angle));
+        sf::Color color = colors[static_cast<size_t>(unit(m_rng) * colors.size()) % colors.size()];
+        m_particles.push_back({pos - inwards * distance, inwards * (distance / covered), life, life, 0.f, burst.size, color});
+    }
+}
+
 void Particles::update(float dt)
 {
     for (auto& p : m_particles) {

@@ -322,6 +322,11 @@ private:
     void drawPlankSupports(sf::RenderTarget& target, sf::Vector2f centr, int x0, int x1, int y0, int y1) const;
     // A rock tile (or a hidden passage's, which looks like one), picked from its neighbours.
     void drawRock(sf::Sprite& sprite, sf::RenderTarget& target, sf::Vector2f centr, int x, int y) const;
+    // Shading over tiles x0..x1, y0..y1: rock darker the deeper into it, and in the open a soft
+    // shadow along walls and under roofs. `hidden`: over hidden passages only (which look like
+    // rock), each `alpha(x, y)` as dark; otherwise over everything else.
+    void drawShading(sf::RenderTarget& target, sf::Vector2f centr, int x0, int x1, int y0, int y1, bool hidden,
+                     const std::function<float(int, int)>& alpha) const;
 
     std::unordered_map<int, std::unordered_map<int, int>> m_tileMap;
     std::vector<sf::Vector2f> m_checkpoints;

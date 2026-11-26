@@ -30,6 +30,10 @@ void Game::renderCanvas()
         }
         drawWorld(cam);
     }
+    if (settings.glow) {
+        canvas.display();
+        postFx.apply(canvas);
+    }
 
     if (screen == Screen::Playing) {
         if (deathTimer <= 0.f) drawAim();
@@ -60,7 +64,8 @@ void Game::drawWorld(sf::Vector2f cam, bool withPlayer)
     drawRooms(cam);
     if (withPlayer) {
         if (hasDog()) dog.draw(canvas, *player, cam, clockTime);
-        if (deathTimer <= 0.f) {
+        if (deathTimer <= 0.f || frozenDying()) {
+            player->setFlash(frozenDying() ? 1.f : respawnGlow / RESPAWN_GLOW);
             player->draw(canvas, cam);
             // In a cart: its sides in front of your legs.
             if (player->isRiding()) level->drawRiddenCart(canvas, cam, player->getPosition() + sf::Vector2f(Player::WIDTH * 0.5f, 0.f), clockTime);

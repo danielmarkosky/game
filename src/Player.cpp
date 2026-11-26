@@ -45,6 +45,31 @@ namespace
     constexpr float WALL_JUMP_STAMINA = 0.5f;
     // Floating, holding on to rock stops you this quickly: this much of your speed each second.
     constexpr float GRIP = 12.f;
+
+    // Faster than this sideways (running tops out at 70) leaves ghosts, one every GHOST_EVERY
+    // seconds, each fading over GHOST_LIFE.
+    constexpr float GHOST_SPEED = 115.f;
+    constexpr float GHOST_EVERY = 0.035f;
+    constexpr float GHOST_LIFE = 0.2f;
+
+    // Draws a sprite that much white, keeping its shape: `amount` 0 is as it is, 1 all white.
+    // The sprite's colour tints it after. Null if there are no shaders here.
+    sf::Shader* whitening()
+    {
+        static sf::Shader shader;
+        static const bool loaded = sf::Shader::isAvailable() && shader.loadFromMemory(R"(
+uniform sampler2D texture;
+uniform float amount;
+void main()
+{
+    vec4 c = texture2D(texture, gl_TexCoord[0].xy);
+    gl_FragColor = vec4(mix(c.rgb, vec3(1.0), amount) * gl_Color.rgb, c.a * gl_Color.a);
+}
+)", sf::Shader::Fragment);
+        if (!loaded) return nullptr;
+        shader.setUniform("texture", sf::Shader::CurrentTexture);
+        return &shader;
+    }
 }
 
 Player::Player(std::shared_ptr<Level> lvl)
@@ -72,9 +97,27 @@ void Player::handleInput(const PlayerInput& in)
     }
 }
 
+void Player::updateGhosts(float dt)
+{
+    for (Ghost& ghost : ghosts) ghost.age += dt;
+    std::erase_if(ghosts, [](const Ghost& ghost) { return ghost.age >= GHOST_LIFE; });
+    ghostTimer -= dt;
+    if (std::abs(velocity.x) < GHOST_SPEED || isGrounded() || swimming || riding || isFloating()) return;
+    if (ghostTimer > 0.f) return;
+    ghostTimer = GHOST_EVERY;
+    bool lying = false;
+    ghosts.push_back({position + sf::Vector2f(WIDTH * 0.5f, 0.f), currentFrame(lying), facingLeft});
+}
+
+void Player::setFlash(float amount)
+{
+    flash = std::clamp(amount, 0.f, 1.f);
+}
+
 void Player::update(float dt)
 {
     const Physics& p = physics();
+    updateGhosts(dt);
     const bool grounded = isGrounded();
     if (grounded) {
         airJumped = false;
@@ -932,8 +975,57 @@ void Player::draw(sf::RenderTarget& target, sf::Vector2f centr) const
         dot(head, HOOK_COLOUR);
     }
 
-    int frame;
+    // Ghosts first, behind you: pale blue, fading.
+    sf::Shader* white = whitening();
+    for (const Ghost& ghost : ghosts) {
+        const float left = 1.f - ghost.age / GHOST_LIFE;
+        sf::Sprite copy(texture);
+        copy.setTextureRect(sf::IntRect(ghost.frame * frames::WIDTH, static_cast<int>(look) * frames::HEIGHT, frames::WIDTH, frames::HEIGHT));
+        copy.setOrigin(frames::WIDTH * 0.5f, frames::HEIGHT - 1.f);
+        copy.setScale(ghost.facingLeft ? -1.f : 1.f, 1.f);
+        const sf::Vector2f at = viewCoordinates(ghost.feet, centr);
+        copy.setPosition(std::floor(at.x), std::floor(at.y));
+        if (white) {
+            white->setUniform("amount", 0.65f);
+            copy.setColor(sf::Color(150, 200, 255, static_cast<sf::Uint8>(120.f * left)));
+            target.draw(copy, white);
+        } else {
+            copy.setColor(sf::Color(150, 200, 255, static_cast<sf::Uint8>(90.f * left)));
+            target.draw(copy);
+        }
+    }
+
     bool lyingInWater = false;
+    const int frame = currentFrame(lyingInWater);
+
+    sf::Sprite sprite(texture);
+    sprite.setTextureRect(sf::IntRect(frame * frames::WIDTH, static_cast<int>(look) * frames::HEIGHT, frames::WIDTH, frames::HEIGHT));
+    // Anchored at the middle of the feet, so squashing and flipping keep the player planted.
+    // The frames have a 1px outline below the feet, so they sit one pixel lower.
+    sprite.setOrigin(frames::WIDTH * 0.5f, frames::HEIGHT - 1.f);
+    sprite.setScale(facingLeft ? -squash.x : squash.x, squash.y);
+    // In a cart, up on its floor, its sides in front of your legs.
+    sprite.setPosition(viewCoordinates(position + sf::Vector2f(WIDTH * 0.5f, riding ? 3.f : 0.f), centr));
+    if (lyingInWater) {
+        // Head to the left, face up, the middle of you at the surface.
+        sprite.setOrigin(frames::WIDTH * 0.5f, frames::HEIGHT * 0.5f);
+        sprite.setScale(1.f, 1.f);
+        sprite.setRotation(-90.f);
+        const sf::Vector2f at = viewCoordinates(position + sf::Vector2f(WIDTH * 0.5f, FLOAT_DEPTH + 1.f), centr);
+        sprite.setPosition(std::floor(at.x), std::floor(at.y));
+    }
+    if (flash > 0.f && white) {
+        white->setUniform("amount", flash);
+        target.draw(sprite, white);
+    } else {
+        target.draw(sprite);
+    }
+}
+
+int Player::currentFrame(bool& lyingInWater) const
+{
+    int frame;
+    lyingInWater = false;
     if (sitting && isGrounded()) {
         frame = frames::SIT;
     } else if (sitting && swimming) {
@@ -959,24 +1051,7 @@ void Player::draw(sf::RenderTarget& target, sf::Vector2f centr) const
     } else {
         frame = frames::IDLE + static_cast<int>(animTime * 2.f) % 2;
     }
-
-    sf::Sprite sprite(texture);
-    sprite.setTextureRect(sf::IntRect(frame * frames::WIDTH, static_cast<int>(look) * frames::HEIGHT, frames::WIDTH, frames::HEIGHT));
-    // Anchored at the middle of the feet, so squashing and flipping keep the player planted.
-    // The frames have a 1px outline below the feet, so they sit one pixel lower.
-    sprite.setOrigin(frames::WIDTH * 0.5f, frames::HEIGHT - 1.f);
-    sprite.setScale(facingLeft ? -squash.x : squash.x, squash.y);
-    // In a cart, up on its floor, its sides in front of your legs.
-    sprite.setPosition(viewCoordinates(position + sf::Vector2f(WIDTH * 0.5f, riding ? 3.f : 0.f), centr));
-    if (lyingInWater) {
-        // Head to the left, face up, the middle of you at the surface.
-        sprite.setOrigin(frames::WIDTH * 0.5f, frames::HEIGHT * 0.5f);
-        sprite.setScale(1.f, 1.f);
-        sprite.setRotation(-90.f);
-        const sf::Vector2f at = viewCoordinates(position + sf::Vector2f(WIDTH * 0.5f, FLOAT_DEPTH + 1.f), centr);
-        sprite.setPosition(std::floor(at.x), std::floor(at.y));
-    }
-    target.draw(sprite);
+    return frame;
 }
 
 void Player::drawFigure(sf::RenderTarget& target, size_t lookIndex, sf::Vector2f feet, bool facingLeft, float time, float scale,
@@ -1029,6 +1104,7 @@ void Player::enterLevel(std::shared_ptr<Level> lvl, sf::Vector2f shift, bool fro
     releaseAnchors();
     line.clear(); // it's not long enough to reach from one room into the next: back in your hand
     lineSegment = -1;
+    for (Ghost& ghost : ghosts) ghost.feet += shift; // into the new room's coordinates
     level = std::move(lvl);
     position += shift;
     rope.reset();
@@ -1066,6 +1142,7 @@ void Player::respawn(sf::Vector2f pos)
     ropeShotQueued = false;
     airJumped = false;
     squash = {1.f, 1.f};
+    ghosts.clear();
     jumping = false;
     swimming = isSwimming();
     strokeTimer = 0.f;

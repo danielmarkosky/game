@@ -23,6 +23,7 @@ cmake --build --preset conan-release
 ./build/Release/game          # the game
 ./build/Release/editor        # the room editor (see assets/levels/README.md)
 ./build/Release/game_tests    # the tests
+./build/Release/film gully out.png r0.5 j r0.4+j   # a few seconds of play, filmed onto a contact sheet (see tools/film.cpp)
 ```
 
 ## Tether

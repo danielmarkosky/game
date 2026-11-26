@@ -58,6 +58,8 @@ public:
     void setSitting(bool sit);
     // Which of the LOOKS you're drawn in: the outfit you're wearing.
     void setLook(size_t lookIndex);
+    // Drawn this much white (0 to 1): dying, and coming back.
+    void setFlash(float amount);
 
     // Once per rendered frame: takes the buttons held and pressed (a rope press waits to be thrown,
     // a jump press is buffered).
@@ -266,4 +268,18 @@ private:
     float animTime = 0.f;
     float stepTimer = 0.f;
     sf::Vector2f squash{1.f, 1.f}; // sprite scale, eased back to 1 after jumps and landings
+    float flash = 0.f;             // drawn this much white
+    // Flung faster than you can run: pale copies of you left behind, fading.
+    struct Ghost
+    {
+        sf::Vector2f feet;
+        int frame;
+        bool facingLeft;
+        float age = 0.f;
+    };
+    std::vector<Ghost> ghosts;
+    float ghostTimer = 0.f;
+    void updateGhosts(float dt);
+    // The frame of player.png you're drawn with now; `lyingInWater`: floating on your back.
+    int currentFrame(bool& lyingInWater) const;
 };

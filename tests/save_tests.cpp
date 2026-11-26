@@ -14,12 +14,13 @@ namespace
 }
 
 TEST(Settings, RoundTripThroughText) {
-    const Settings s{.windowScale = 3, .fullscreen = true, .screenShake = false, .showTimer = false, .lastSlot = 2,
+    const Settings s{.windowScale = 3, .fullscreen = true, .screenShake = false, .glow = false, .showTimer = false, .lastSlot = 2,
                      .musicVolume = 3, .soundVolume = 10};
     const Settings loaded = Settings::parse(s.serialize());
     EXPECT_EQ(loaded.windowScale, 3);
     EXPECT_TRUE(loaded.fullscreen);
     EXPECT_FALSE(loaded.screenShake);
+    EXPECT_FALSE(loaded.glow);
     EXPECT_FALSE(loaded.showTimer);
     EXPECT_EQ(loaded.lastSlot, 2);
     EXPECT_EQ(loaded.musicVolume, 3);

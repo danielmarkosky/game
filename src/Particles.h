@@ -21,6 +21,9 @@ public:
     };
 
     void spawn(sf::Vector2f pos, const Burst& burst);
+    // The other way: from all round, `burst.speed` times `burst.life` away (give or take), each
+    // drawing in to arrive at `pos` as its life ends. `direction` and `spread` aren't used.
+    void gather(sf::Vector2f pos, const Burst& burst);
     void update(float dt);
     void draw(sf::RenderTarget& target, sf::Vector2f centr) const;
     void clear();

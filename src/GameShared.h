@@ -16,6 +16,9 @@ namespace game_detail
     inline constexpr float HALF_W = config::GAME_WIDTH * 0.5f;
     inline constexpr float HALF_H = config::GAME_HEIGHT * 0.5f;
     inline constexpr float DEATH_TIME = 0.5f;      // how long you stay dead before respawning
+    inline constexpr float DEATH_FREEZE = 0.12f;   // before that: everything stops, you flash white, then burst
+    inline constexpr float GATHER_TIME = 0.25f;    // the last of being dead: light gathering where you'll be
+    inline constexpr float RESPAWN_GLOW = 0.3f;    // back, white at first, fading to yourself
     inline constexpr float SHAKE_TIME = 0.3f;
     inline constexpr float SHAKE_PIXELS = 3.f;
     inline constexpr float TITLE_TIME = 3.f;       // a room's name shows this long

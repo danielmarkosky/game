@@ -7,6 +7,7 @@
 #include "src/Level.h"
 #include "src/Menu.h"
 #include "src/Particles.h"
+#include "src/PostFx.h"
 #include "src/Player.h"
 #include "src/Save.h"
 #include "src/Talk.h"
@@ -231,6 +232,7 @@ private:
     std::shared_ptr<sf::RenderWindow> window;
     sf::RenderTexture canvas;
     sf::RenderTexture backdrop; // another room's scenery, before it's faded in over the canvas
+    PostFx postFx;              // the glow and the grade, over the world before the HUD
     InputManager input;
     Audio audio;
     Ambience ambience;
@@ -293,6 +295,10 @@ private:
     float clockTime = 0.f;   // never stops, drives animations
     float deathTimer = 0.f;  // > 0 while dead, counting down to the respawn
     float deathFlash = 0.f;
+    bool burstPending = false; // dying, frozen: the burst comes once it's over
+    bool gathered = false;     // the light's gathered where you'll come back
+    float respawnGlow = 0.f;   // > 0 just back: drawn white, fading
+    bool frozenDying() const;  // the moment of dying, before the burst
     float shake = 0.f;
     float titleTimer = 0.f;
     std::string messageTitle, messageText; // shown in the middle of the screen for a while, instead of the level's title

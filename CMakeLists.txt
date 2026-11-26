@@ -37,6 +37,10 @@ target_link_libraries(levelbot PRIVATE game_core)
 add_executable(editor tools/editor.cpp)
 target_link_libraries(editor PRIVATE game_core)
 
+# Films a few seconds of play onto a contact sheet, headless: see tools/film.cpp.
+add_executable(film tools/film.cpp)
+target_link_libraries(film PRIVATE game_core)
+
 find_package(GTest QUIET)
 if (GTest_FOUND)
     file(GLOB TEST_FILES CONFIGURE_DEPENDS tests/*.cpp)
